@@ -1,0 +1,7 @@
+users:
+  admin_username:
+    displayname: Admin Name
+    password: REPLACE_WITH_ARGON2ID_HASH
+    email: admin@example.com
+    groups:
+      - dbgate-admins

@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+/users_database.yml
+/compose.previous.yaml
+/*-state.tar
+/*-state.tar.gz

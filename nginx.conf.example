@@ -1,0 +1,79 @@
+# Install as an http-level conf.d file after reviewing the VPN listener and certificate paths.
+log_format dbgate_access '$time_iso8601 $remote_addr $status $request_time';
+
+map $http_upgrade $dbgate_connection {
+    default upgrade;
+    '' close;
+}
+
+map $http_origin $dbgate_same_origin {
+    default 0;
+    https://dbgate.aso.africa 1;
+}
+
+map "$request_method:$dbgate_connection:$dbgate_same_origin" $dbgate_csrf_ok {
+    default 0;
+    ~:1$ 1;
+    GET:close:0 1;
+    HEAD:close:0 1;
+}
+
+server {
+    listen 10.20.0.1:443 ssl;
+    server_name dbgate.aso.africa;
+    ssl_certificate /etc/letsencrypt/live/dbgate.aso.africa/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/dbgate.aso.africa/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    access_log /var/log/nginx/aso-dbgate.log dbgate_access;
+
+    satisfy all;
+    allow 10.20.0.0/24;
+    deny all;
+    client_max_body_size 64m;
+
+    if ($host != dbgate.aso.africa) { return 421; }
+
+    location = /_dbgate_auth {
+        internal;
+        proxy_pass http://127.0.0.1:9091/api/authz/dbgate;
+        proxy_pass_request_body off;
+        proxy_pass_request_headers off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL https://dbgate.aso.africa$request_uri;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    location /authelia/ {
+        proxy_pass http://127.0.0.1:9091;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    location / {
+        if ($dbgate_csrf_ok = 0) { return 403; }
+
+        auth_request /_dbgate_auth;
+        auth_request_set $dbgate_login_url $upstream_http_location;
+        error_page 401 = @dbgate_sign_in;
+
+        proxy_pass http://127.0.0.1:3600;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $dbgate_connection;
+        proxy_read_timeout 120s;
+    }
+
+    location @dbgate_sign_in {
+        if ($dbgate_login_url = '') { return 401; }
+        return 302 $dbgate_login_url;
+    }
+}
