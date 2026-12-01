@@ -18,11 +18,6 @@ record() {
 }
 case "${0##*/}" in
   flock) record lock ;;
-  ip)
-    test "$*" = '-4 -o address show dev wg0 up'
-    record wireguard
-    [ "${NO_WIREGUARD:-}" = '' ] && printf '2: wg0    inet 10.20.0.1/24 scope global wg0\n'
-    ;;
   nginx)
     case "$1" in
       -T) record nginx-config; printf '# configuration file %s:\n' "$DBGATE_NGINX_SITE" ;;
@@ -46,7 +41,7 @@ case "${0##*/}" in
       http://127.0.0.1:9091/api/health) record authelia-ready ;;
       https://dbgate.aso.africa/)
         record https
-        case "$*" in *'--retry-all-errors --resolve dbgate.aso.africa:443:10.20.0.1'*) ;; *) exit 9 ;; esac
+        case "$*" in *'--retry-all-errors --resolve dbgate.aso.africa:443:127.0.0.1'*) ;; *) exit 9 ;; esac
         printf '%s' "${REDIRECT:-302 https://dbgate.aso.africa/authelia/?rd=fixture}"
         ;;
       *) exit 9 ;;
@@ -56,19 +51,17 @@ case "${0##*/}" in
 esac
 SH
 chmod +x "$fixture/bin/fixture"
-for tool in docker flock ip nginx systemctl curl; do ln -s fixture "$fixture/bin/$tool"; done
+for tool in docker flock nginx systemctl curl; do ln -s fixture "$fixture/bin/$tool"; done
 export PATH="$fixture/bin:$PATH"
 
 run() { : > "$ACTIONS"; sh "$fixture/project/deploy.sh" > "$fixture/output" 2>&1; }
 expect() { printf '%s\n' "$@" > "$fixture/expected"; diff -u "$fixture/expected" "$ACTIONS"; }
 
 run
-expect lock wireguard nginx-config nginx-is-active compose-config compose-pull compose-run compose-up \
+expect lock nginx-config nginx-is-active compose-config compose-pull compose-run compose-up \
   dbgate-ready authelia-ready nginx-test nginx-reload https
-if (NO_WIREGUARD=1 run); then exit 1; fi
-expect lock wireguard
 if (FAIL_AT=compose-run run); then exit 1; fi
-expect lock wireguard nginx-config nginx-is-active compose-config compose-pull compose-run
+expect lock nginx-config nginx-is-active compose-config compose-pull compose-run
 if (FAIL_AT=authelia-ready run); then exit 1; fi
 test "$(tail -n 1 "$ACTIONS")" = authelia-ready
 if (REDIRECT=200 run); then exit 1; fi

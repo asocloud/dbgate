@@ -11,16 +11,14 @@ probe() {
 }
 
 [ "$#" -eq 0 ] || fail 'Usage: sudo ./deploy.sh'
-for tool in docker flock ip nginx systemctl curl; do
+for tool in docker flock nginx systemctl curl; do
   command -v "$tool" >/dev/null || fail "Install $tool on the deployment host."
 done
 [ -r .env ] && [ -r users_database.yml ] || fail 'Prepare .env and users_database.yml as described in the DbGate runbook.'
 exec 9>"${DBGATE_DEPLOY_LOCK_FILE:-/run/lock/aso-dbgate-deploy.lock}"
 flock -n 9 || fail 'A DbGate deployment is already running.'
 
-printf '%s\n' 'Checking the existing WireGuard interface and host Nginx site'
-ip -4 -o address show dev wg0 up | grep -Fq ' inet 10.20.0.1/24 ' ||
-  fail 'The existing WireGuard interface wg0 must have address 10.20.0.1/24.'
+printf '%s\n' 'Checking the host Nginx site'
 site=${DBGATE_NGINX_SITE:-/etc/nginx/conf.d/aso-dbgate.conf}
 cmp -s nginx.conf.example "$site" || fail "Install the reviewed DbGate Nginx site at $site first."
 nginx_config=$(mktemp)
@@ -42,11 +40,11 @@ probe --fail http://127.0.0.1:9091/api/health || fail 'Authelia did not pass its
 
 nginx -t
 systemctl reload nginx
-redirect=$(probe --retry-all-errors --resolve dbgate.aso.africa:443:10.20.0.1 --write-out '%{http_code} %{redirect_url}' \
-  https://dbgate.aso.africa/) || fail 'DbGate HTTPS check failed on the WireGuard listener.'
+redirect=$(probe --retry-all-errors --resolve dbgate.aso.africa:443:127.0.0.1 --write-out '%{http_code} %{redirect_url}' \
+  https://dbgate.aso.africa/) || fail 'DbGate HTTPS check failed on host Nginx.'
 case "$redirect" in
   '302 https://dbgate.aso.africa/authelia/'*) ;;
   *) fail 'DbGate HTTPS did not redirect an unauthenticated request to Authelia.' ;;
 esac
 
-printf '%s\n' 'DbGate is available over WireGuard at https://dbgate.aso.africa.'
+printf '%s\n' 'DbGate is available at https://dbgate.aso.africa.'

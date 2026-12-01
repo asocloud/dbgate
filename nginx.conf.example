@@ -1,4 +1,4 @@
-# Install as an http-level conf.d file after reviewing the VPN listener and certificate paths.
+# Install as an http-level conf.d file after reviewing the HTTPS listeners and certificate paths.
 log_format dbgate_access '$time_iso8601 $remote_addr $status $request_time';
 
 map $http_upgrade $dbgate_connection {
@@ -19,7 +19,8 @@ map "$request_method:$dbgate_connection:$dbgate_same_origin" $dbgate_csrf_ok {
 }
 
 server {
-    listen 10.20.0.1:443 ssl;
+    listen 443 ssl;
+    listen [::]:443 ssl;
     server_name dbgate.aso.africa;
     ssl_certificate /etc/letsencrypt/live/dbgate.aso.africa/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/dbgate.aso.africa/privkey.pem;
@@ -28,8 +29,6 @@ server {
     access_log /var/log/nginx/aso-dbgate.log dbgate_access;
 
     satisfy all;
-    allow 10.20.0.0/24;
-    deny all;
     client_max_body_size 64m;
 
     if ($host != dbgate.aso.africa) { return 421; }
