@@ -53,3 +53,4 @@ docker compose up -d --pull never
 
 These commands preserve PostgreSQL and the `staging` schema. For a database access rollback, stop DbGate and have the DBA review disabling `dbgate_user` login, terminating its active connections, and removing its reporting grants and policies. Preserve staging ownership and tables for recovery.
 # dbgate
+# dbgate
