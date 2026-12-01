@@ -42,7 +42,7 @@ probe --fail http://127.0.0.1:9091/api/health || fail 'Authelia did not pass its
 
 nginx -t
 systemctl reload nginx
-redirect=$(probe --resolve dbgate.aso.africa:443:10.20.0.1 --write-out '%{http_code} %{redirect_url}' \
+redirect=$(probe --retry-all-errors --resolve dbgate.aso.africa:443:10.20.0.1 --write-out '%{http_code} %{redirect_url}' \
   https://dbgate.aso.africa/) || fail 'DbGate HTTPS check failed on the WireGuard listener.'
 case "$redirect" in
   '302 https://dbgate.aso.africa/authelia/'*) ;;

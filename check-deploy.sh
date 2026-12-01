@@ -46,7 +46,7 @@ case "${0##*/}" in
       http://127.0.0.1:9091/api/health) record authelia-ready ;;
       https://dbgate.aso.africa/)
         record https
-        case "$*" in *'--resolve dbgate.aso.africa:443:10.20.0.1'*) ;; *) exit 9 ;; esac
+        case "$*" in *'--retry-all-errors --resolve dbgate.aso.africa:443:10.20.0.1'*) ;; *) exit 9 ;; esac
         printf '%s' "${REDIRECT:-302 https://dbgate.aso.africa/authelia/?rd=fixture}"
         ;;
       *) exit 9 ;;
