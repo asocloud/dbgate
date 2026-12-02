@@ -60,6 +60,8 @@ server {
         auth_request_set $dbgate_login_url $upstream_http_location;
         error_page 401 = @dbgate_sign_in;
 
+        include /etc/nginx/snippets/aso-dbgate-upstream-auth.conf;
+        proxy_hide_header WWW-Authenticate;
         proxy_pass http://127.0.0.1:3600;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

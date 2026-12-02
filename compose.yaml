@@ -6,6 +6,7 @@ services:
     ports:
       - "127.0.0.1:3600:3000"
     environment:
+      BASIC_AUTH: "1"
       LOGIN: ${LOGIN:?Set LOGIN in the DbGate .env}
       PASSWORD: ${PASSWORD:?Set PASSWORD in the DbGate .env}
       CONNECTIONS: main
@@ -29,6 +30,19 @@ services:
         bind:
           create_host_path: false
     networks: [pgnet]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const auth = Buffer.from(process.env.LOGIN + ':' + process.env.PASSWORD).toString('base64');
+          fetch('http://127.0.0.1:3000/health', { headers: { Authorization: 'Basic ' + auth } })
+            .then(response => process.exit(response.ok ? 0 : 1))
+            .catch(() => process.exit(1));
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   authelia:
     image: authelia/authelia:4.39.28
